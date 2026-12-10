@@ -38,12 +38,11 @@ export default async function StaffLayout({ children }: { children: React.ReactN
     },
   ].filter((g) => g.items.length);
 
-  const [notes, unread, importantUnread, flash, me] = await Promise.all([
+  const [notes, unread, importantUnread, flash] = await Promise.all([
     db.notification.findMany({ where: { userId: u.id }, orderBy: { createdAt: "desc" }, take: 40 }),
     db.notification.count({ where: { userId: u.id, readAt: null } }),
     db.notification.count({ where: { userId: u.id, readAt: null, priority: "IMPORTANT" } }),
     readFlash(),
-    db.user.findUnique({ where: { id: u.id }, select: { tourSeenAt: true } }),
   ]);
 
   return (
@@ -63,7 +62,7 @@ export default async function StaffLayout({ children }: { children: React.ReactN
         <main id="main" tabIndex={-1} className="min-w-0 flex-1 px-4 py-6 outline-none md:px-6">{children}</main>
       </div>
       <Toaster flash={flash} />
-      <StaffTour firstTime={!me?.tourSeenAt} admin={admin} name={u.name} />
+      <StaffTour firstTime={!u.tourSeenAt} admin={admin} name={u.name} />
     </div>
   );
 }

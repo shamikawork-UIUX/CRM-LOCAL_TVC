@@ -485,6 +485,7 @@ model Activity {
   payload        Json?
   createdAt      DateTime     @default(now())
 
+  @@index([organizationId, createdAt])
   @@index([entityType, entityId])
 }
 

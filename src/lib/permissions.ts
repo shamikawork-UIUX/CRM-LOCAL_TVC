@@ -1,13 +1,17 @@
+import { cache } from "react";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { db } from "./db";
 import type { Actor } from "./activity";
 import { ALL_PERMISSIONS, readAccess, type Access, type Permission } from "./access";
 
-export type Staff = { id: string; name: string; email: string; role: "ADMIN" | "SALES"; organizationId: string; access: Access; photoKey?: string | null };
+export type Staff = { id: string; name: string; email: string; role: "ADMIN" | "SALES"; organizationId: string; access: Access; photoKey?: string | null; tourSeenAt?: Date | null };
 
-/** Signed-in staff member, re-read from the database so deactivation and permission changes apply at once. */
-export async function requireStaff(): Promise<Staff> {
+/**
+ * Signed-in staff member, re-read from the database so deactivation and permission changes apply at once.
+ * Cached per request: the layout and the page share one lookup.
+ */
+export const requireStaff = cache(async (): Promise<Staff> => {
   const s = await auth();
   if (!s?.user || s.user.role === "CUSTOMER") redirect("/login");
   const u = await db.user.findUnique({ where: { id: s.user.id } });
@@ -18,8 +22,8 @@ export async function requireStaff(): Promise<Staff> {
     await db.user.update({ where: { id: u.id }, data: { lastActiveAt: new Date() } });
   }
   const access: Access = u.role === "ADMIN" ? { preset: "CUSTOM", scope: "ALL", perms: ALL_PERMISSIONS } : readAccess(u.access);
-  return { id: u.id, name: u.name, email: u.email, role: u.role, organizationId: u.organizationId, access, photoKey: u.photoKey };
-}
+  return { id: u.id, name: u.name, email: u.email, role: u.role, organizationId: u.organizationId, access, photoKey: u.photoKey, tourSeenAt: u.tourSeenAt };
+});
 
 export async function requireAdmin(): Promise<Staff> {
   const u = await requireStaff();
