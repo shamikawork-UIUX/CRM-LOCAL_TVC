@@ -75,10 +75,10 @@ npm install
 
 # 2. Settings
 cp .env.example .env
-#    then fill in DATABASE_URL and AUTH_SECRET at least (see the comments in the file)
+#    then fill in DATABASE_URL, DIRECT_URL and AUTH_SECRET at least (see the comments in the file)
 
 # 3. A local database, if you don't have Postgres: no Docker needed
-npx prisma dev --name visa-crm --detach   # prints a postgres:// URL → put it in .env as DATABASE_URL
+npx prisma dev --name visa-crm --detach   # prints a postgres:// URL → put it in .env as DATABASE_URL and DIRECT_URL
 
 # 4. Create the tables
 npm run db:migrate
@@ -170,10 +170,15 @@ public/icons/            Interface icons
 
 ## Going live
 
+Recommended setup: **Vercel** (app) + **Neon** Postgres, Singapore region (database) + **Cloudflare R2** (documents).
+
 1. Set every value from `.env.example` in your host's environment, using a fresh `AUTH_SECRET` and `CRON_SECRET`.
+   On Neon, `DATABASE_URL` is the **pooled** connection string and `DIRECT_URL` the **direct** one.
 2. Use **https**. Copy buttons and secure cookies need it.
 3. Set up email (`RESEND_API_KEY`, `EMAIL_FROM`) and storage (`S3_*`). Without storage, uploads are written to the server's disk.
-4. Run `npm run db:migrate`, `npm run db:seed` and `npm run admin:create`.
+4. From your computer, with the Neon strings in `.env`, run `npm run db:migrate`, `npm run db:seed` and `npm run admin:create -- --email … --name …`.
+   `npm run build` also runs `prisma generate`, so Vercel always builds with an up-to-date database client.
+   On Vercel, document storage (`S3_*`) is **required**. Without it, uploads stop with a clear message rather than disappearing.
 5. Schedule `GET /api/cron/daily` once a day with `Authorization: Bearer $CRON_SECRET`. `vercel.json` does this on Vercel.
 6. Check the seeded document checklists against current embassy and VFS requirements in **Settings → Checklists**.
 

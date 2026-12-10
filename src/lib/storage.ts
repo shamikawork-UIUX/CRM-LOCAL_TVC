@@ -39,6 +39,8 @@ export async function putObject(key: string, body: Buffer, mime: string) {
     await s3.send(new PutObjectCommand({ Bucket: bucket, Key: key, Body: body, ContentType: mime }));
     return;
   }
+  // Hosts like Vercel have no lasting disk: files saved there would disappear.
+  if (process.env.VERCEL) throw new Error("File storage isn't set up yet. Add the S3_* settings (Cloudflare R2 or S3) in the hosting environment.");
   const full = path.join(LOCAL_DIR, key);
   await mkdir(path.dirname(full), { recursive: true });
   await writeFile(full, body);

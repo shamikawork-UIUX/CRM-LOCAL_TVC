@@ -8,12 +8,13 @@ async function login(fd: FormData) {
   "use server";
   const email = String(fd.get("email") ?? "").toLowerCase().trim();
   const password = String(fd.get("password") ?? "");
-  if (lockedFor("staff", email)) redirect(`/login?error=locked&m=${lockedFor("staff", email)}`);
+  const locked = await lockedFor("staff", email);
+  if (locked) redirect(`/login?error=locked&m=${locked}`);
   try {
     // Super Admins and Visa Consultants sign in here; what they see afterwards follows their role and permissions.
     await signIn("staff", { email, password, redirectTo: "/dashboard" });
   } catch (e) {
-    if (e instanceof AuthError) redirect(lockedFor("staff", email) ? `/login?error=locked&m=${lockedFor("staff", email)}` : "/login?error=1");
+    if (e instanceof AuthError) { const m = await lockedFor("staff", email); redirect(m ? `/login?error=locked&m=${m}` : "/login?error=1"); }
     throw e;
   }
 }

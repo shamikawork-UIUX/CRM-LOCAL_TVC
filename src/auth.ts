@@ -26,13 +26,13 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       credentials: { email: {}, password: {} },
       async authorize(c) {
         const email = String(c?.email ?? "").toLowerCase().trim();
-        if (lockedFor("staff", email)) return null;
+        if (await lockedFor("staff", email)) return null;
         const user = await db.user.findUnique({ where: { email } });
         if (!user || !user.active || !(await bcrypt.compare(String(c?.password ?? ""), user.passwordHash))) {
-          recordFailure("staff", email);
+          await recordFailure("staff", email);
           return null;
         }
-        clearFailures("staff", email);
+        await clearFailures("staff", email);
         return { id: user.id, name: user.name, email: user.email, role: user.role, organizationId: user.organizationId };
       },
     }),
@@ -41,13 +41,13 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       credentials: { username: {}, password: {} },
       async authorize(c) {
         const username = String(c?.username ?? "").toLowerCase().trim();
-        if (!username || lockedFor("customer", username)) return null;
+        if (!username || (await lockedFor("customer", username))) return null;
         const cu = await db.customer.findUnique({ where: { username } });
         if (!cu?.passwordHash || !(await bcrypt.compare(String(c?.password ?? ""), cu.passwordHash))) {
-          recordFailure("customer", username);
+          await recordFailure("customer", username);
           return null;
         }
-        clearFailures("customer", username);
+        await clearFailures("customer", username);
         return { id: cu.id, name: cu.fullName, email: cu.email, role: "CUSTOMER", organizationId: cu.organizationId };
       },
     }),

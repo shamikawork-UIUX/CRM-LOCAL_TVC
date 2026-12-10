@@ -7,11 +7,11 @@ import { lockedFor } from "@/lib/login-guard";
 async function login(fd: FormData) {
   "use server";
   const username = String(fd.get("username") ?? "").toLowerCase().trim();
-  if (lockedFor("customer", username)) redirect("/portal/login?error=locked");
+  if (await lockedFor("customer", username)) redirect("/portal/login?error=locked");
   try {
     await signIn("customer", { username, password: fd.get("password"), redirectTo: "/portal" });
   } catch (e) {
-    if (e instanceof AuthError) redirect(lockedFor("customer", username) ? "/portal/login?error=locked" : "/portal/login?error=1");
+    if (e instanceof AuthError) redirect((await lockedFor("customer", username)) ? "/portal/login?error=locked" : "/portal/login?error=1");
     throw e;
   }
 }
