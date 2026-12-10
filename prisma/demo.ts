@@ -1,6 +1,7 @@
-// Demo top-up: document library, Sales Persons with working hours, and sample bookings / applications
-// so every screen has something to show. Safe to run more than once (skips what already exists).
-//   npx tsx prisma/demo.ts
+// SAMPLE DATA FOR TESTING ONLY: never run it on the live database.
+// Adds demo consultants (password changeme123), sample bookings, customers and applications
+// so every screen has something to show. Run after `npm run db:seed`:
+//   npm run db:demo
 import { PrismaClient, type ConsultationType } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { addDays, addHours, setHours, setMinutes, startOfDay, subDays, subHours } from "date-fns";
@@ -31,6 +32,11 @@ async function nextRef(orgId: string, kind: "booking" | "application") {
 }
 
 async function main() {
+  const host = new URL(process.env.DATABASE_URL ?? "postgres://x@localhost").hostname;
+  if (!["localhost", "127.0.0.1"].includes(host) && !process.argv.includes("--force")) {
+    console.error(`Stopped: this database (${host}) isn't local. Sample data must not go into the live database.`);
+    process.exit(1);
+  }
   const org = await db.organization.findFirstOrThrow();
 
   // 1. Library from every template document (deduplicated by name), linked back to the templates.

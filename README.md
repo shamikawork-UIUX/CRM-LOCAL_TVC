@@ -98,7 +98,7 @@ During development:
 - Uploads are saved to `./uploads`.
 - To reach the app from a phone on the same Wi-Fi, use your computer's network address, e.g. `http://192.168.1.7:3000`.
 
-Optional sample data, so every screen has something to show: `npm run db:demo`. The demo logins it creates are for testing only.
+Sample data for testing on a **local** database: `npm run db:demo`. It adds demo staff (password `changeme123`), bookings and applications, and refuses to run against a non-local database.
 
 ## Commands
 
@@ -109,10 +109,10 @@ Optional sample data, so every screen has something to show: `npm run db:demo`. 
 | `npm run check` | Typecheck + lint + tests: run before every commit |
 | `npm run typecheck` | TypeScript only |
 | `npm run lint` | ESLint and the type-scale check |
-| `npm test` | Unit and integration tests (some use the dev database and clean up after themselves) |
+| `npm test` | Unit tests, plus database tests (`*.db.test.ts`) that run only against a **local** `TEST_DATABASE_URL` and clean up after themselves |
 | `npm run db:migrate` | Apply database migrations |
-| `npm run db:seed` | Countries, visa types and checklists |
-| `npm run db:demo` | Optional sample bookings, staff and applications |
+| `npm run db:seed` | One-time setup: countries, visa types, checklists, document library. No logins, no sample data |
+| `npm run db:demo` | Sample data, local testing only |
 | `npm run admin:create -- --email … --name …` | Create or reset a Super Admin |
 
 Database changes: edit `prisma/schema.prisma`, add a migration in `prisma/migrations/`, then run `npm run db:migrate` and `npx prisma generate`.
@@ -123,13 +123,12 @@ Database changes: edit `prisma/schema.prisma`, add a migration in `prisma/migrat
 prisma/
   schema.prisma          Database tables
   migrations/            Database changes, in order
-  seed.ts                Countries, visa types, checklists
-  demo.ts                Optional sample data
+  seed.ts                Setup: countries, visa types, checklists, document library (no logins)
+  demo.ts                Sample data for local testing only (refuses a non-local database)
 scripts/
   create-admin.ts        Create or reset a Super Admin
   copy-ocr-assets.mjs    Puts the passport-scanning engine in public/ocr (runs on npm install)
   check-type.mjs         Lint rule: only the agreed text sizes
-  rename-document-files.ts  One-off file renaming helper
 docs/
   USER-FLOWS.md          Step-by-step flows for every module
 src/
@@ -140,7 +139,7 @@ src/
       layout.tsx shell.tsx  Sidebar, top bar, alerts bell, refresh, tour
     portal/              Customer portal (login, one-time link, password, application pages)
     book/                Public consultation request form
-    login/               Staff sign-in (old /admin/login and /consultant/login forward here)
+    login/               Staff sign-in (one page for every staff role)
     account/ invite/     Password change, staff invitations
     api/                 Auth, file upload and download, reports CSV, staff photos, daily job
   components/            Shared UI: dialogs, menus, wizard, slot picker, phone and checked inputs,

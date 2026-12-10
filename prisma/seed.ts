@@ -1,7 +1,7 @@
-// Seed: one organization, staff logins, and starter country templates.
+// Setup: the organization, starter countries, visa types, document checklists and the document library.
+// Creates no logins and no sample data, so it is safe on the live database. Runs only once.
 // Document lists are starting points only — review them in Settings → Countries against current embassy rules.
 import { PrismaClient, type DocHandledBy, type ProcessType } from "@prisma/client";
-import bcrypt from "bcryptjs";
 
 const db = new PrismaClient();
 
@@ -66,20 +66,11 @@ const countries: CountrySeed[] = [
 ];
 
 async function main() {
-  const existing = await db.organization.findFirst();
-  if (existing) {
-    console.log("Already seeded — topping up demo data.");
-    await import("./demo");
+  if (await db.organization.findFirst()) {
+    console.log("Already set up: nothing changed. (Sample data for testing: npm run db:demo)");
     return;
   }
-  const org = await db.organization.create({ data: { name: "Demo Travels" } });
-  const hash = await bcrypt.hash("changeme123", 10);
-  await db.user.createMany({
-    data: [
-      { organizationId: org.id, name: "Admin", email: "admin@demo.travel", passwordHash: hash, role: "ADMIN" },
-      { organizationId: org.id, name: "Nimal (Sales)", email: "sales@demo.travel", passwordHash: hash, role: "SALES" },
-    ],
-  });
+  const org = await db.organization.create({ data: { name: "TVC Visa Management" } });
 
   for (const c of countries) {
     await db.country.create({
@@ -100,8 +91,15 @@ async function main() {
       },
     });
   }
-  await import("./demo");
-  console.log("Seeded. Staff logins: admin@demo.travel / sales@demo.travel — password: changeme123");
+
+  // Document library: one entry per document name, linked back to the checklists that use it.
+  for (const t of await db.documentTemplate.findMany({ where: { visaType: { country: { organizationId: org.id } } } })) {
+    const lib = (await db.libraryDocument.findFirst({ where: { organizationId: org.id, name: t.name } }))
+      ?? (await db.libraryDocument.create({ data: { organizationId: org.id, name: t.name, instructions: t.instructions, handledBy: t.handledBy, reuseKey: t.reuseKey } }));
+    await db.documentTemplate.update({ where: { id: t.id }, data: { libraryDocumentId: lib.id } });
+  }
+  console.log(`Set up: ${countries.length} countries and their checklists, ${await db.libraryDocument.count()} library documents.`);
+  console.log("No logins are created. Next: npm run admin:create -- --email you@company.com --name \"Your Name\"");
 }
 
 main().finally(() => db.$disconnect());
