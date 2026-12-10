@@ -22,11 +22,21 @@ export function renderMail(m: Mail) {
 export const emailEnabled = !!resend;
 
 /** Sends an email. In dev (no RESEND_API_KEY) it logs to the console so flows can be tested. */
-export async function sendMail(m: Mail): Promise<{ sent: boolean }> {
+export async function sendMail(m: Mail): Promise<{ sent: boolean; error?: string }> {
   if (!resend) {
     console.log(`\n[email] to=${m.to} subject="${m.subject}"\n  ${m.lines.join("\n  ")}${m.cta ? `\n  ${m.cta.label}: ${m.cta.url}` : ""}\n`);
-    return { sent: false };
+    return { sent: false, error: "Email isn't set up yet" };
   }
-  await resend.emails.send({ from, to: m.to, subject: m.subject, html: renderMail(m) });
-  return { sent: true };
+  try {
+    // Resend reports problems (unverified sender domain, bad address…) in `error` rather than throwing.
+    const { error } = await resend.emails.send({ from, to: m.to, subject: m.subject, html: renderMail(m) });
+    if (error) {
+      console.error(`[email] not sent to ${m.to}: ${error.message}`);
+      return { sent: false, error: error.message };
+    }
+    return { sent: true };
+  } catch (e) {
+    console.error(`[email] not sent to ${m.to}:`, e);
+    return { sent: false, error: "The email service couldn't be reached" };
+  }
 }

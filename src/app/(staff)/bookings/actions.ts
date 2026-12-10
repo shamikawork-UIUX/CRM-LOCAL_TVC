@@ -146,8 +146,7 @@ export async function sendMeetingLink(prev: FormState, fd: FormData): Promise<Fo
   const b = await getBooking(u, reqStr(fd, "id"));
   const link = readUrl(fd, "meetingLink");
   const note = readText(fd, "message", 2000, "Message");
-  if (b.email) {
-    await sendMail({
+  const mail = !b.email ? null : await sendMail({
       to: b.email,
       subject: `Your consultation on ${fmtShort(b.consultationAt)}`,
       heading: `Hi ${b.name}`,
@@ -158,10 +157,15 @@ export async function sendMeetingLink(prev: FormState, fd: FormData): Promise<Fo
       ],
       cta: link ? { label: "Join meeting", url: link } : undefined,
     });
-  }
-  await db.booking.update({ where: { id: b.id }, data: { meetingLink: link ?? b.meetingLink, meetingSentAt: new Date() } });
+  await db.booking.update({ where: { id: b.id }, data: { meetingLink: link ?? b.meetingLink, ...(mail?.sent ? { meetingSentAt: new Date() } : {}) } });
   await logActivity(db, u.organizationId, "BOOKING", b.id, staffActor(u), "meeting_sent", { ref: bookingRef(b.ref) });
-  await flash(b.email ? `Meeting details sent to ${b.email}.` : "Saved. The customer has no email address, so nothing was sent.");
+  await flash(
+    !b.email ? "Saved. The customer has no email address, so nothing was sent."
+    : mail?.sent ? `Meeting details sent to ${b.email}.`
+    : `Saved, but the email was NOT sent (${mail?.error}). Send the link by WhatsApp or phone for now.`,
+    undefined,
+    !!mail && !mail.sent, // keep a failure on screen until it's read
+  );
   refresh(b.id);
   });
 }
