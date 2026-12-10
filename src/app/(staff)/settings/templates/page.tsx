@@ -22,7 +22,7 @@ export default async function ChecklistsPage({ searchParams }: { searchParams: P
   const req = (v: (typeof types)[number]) => v.templates.filter((d) => d.required).length;
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[300px_minmax(0,1fr)]">
+    <div className="grid gap-6 lg:grid-cols-[300px_minmax(0,1fr)] 2xl:grid-cols-[360px_minmax(0,1fr)]">
       <section className="card h-fit rounded-xl p-4">
         <div className="mb-3 flex items-center justify-between gap-3">
           <h2 className="text-heading font-semibold text-ink">Checklists · {types.length}</h2>

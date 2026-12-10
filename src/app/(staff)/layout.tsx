@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { db } from "@/lib/db";
 import { can, seesAll, requireStaff } from "@/lib/permissions";
 import { readFlash } from "@/lib/flash";
@@ -38,12 +39,7 @@ export default async function StaffLayout({ children }: { children: React.ReactN
     },
   ].filter((g) => g.items.length);
 
-  const [notes, unread, importantUnread, flash] = await Promise.all([
-    db.notification.findMany({ where: { userId: u.id }, orderBy: { createdAt: "desc" }, take: 40 }),
-    db.notification.count({ where: { userId: u.id, readAt: null } }),
-    db.notification.count({ where: { userId: u.id, readAt: null, priority: "IMPORTANT" } }),
-    readFlash(),
-  ]);
+  const flash = await readFlash();
 
   return (
     <div className="min-h-screen md:flex">
@@ -54,7 +50,7 @@ export default async function StaffLayout({ children }: { children: React.ReactN
           <SearchBox />
           <div className="flex shrink-0 items-center gap-2">
             <LiveRefresh />
-            <span data-tour="alerts"><Bell unread={unread} importantUnread={importantUnread} items={notes.map((n) => ({ id: n.id, title: n.title, href: n.href, createdAt: n.createdAt.toISOString(), read: !!n.readAt, important: n.priority === "IMPORTANT" }))} /></span>
+            <span data-tour="alerts"><Suspense fallback={<span aria-label="Loading notifications" className="flex size-9 items-center justify-center"><span className="size-5 animate-pulse rounded-full bg-slate-200" /></span>}><Notifications userId={u.id} /></Suspense></span>
             <span className="mx-1 h-8 w-px bg-slate-200" />
             <span data-tour="account"><UserMenu name={u.name} role={role} initials={initials(u.name)} photo={photoUrl({ id: u.id, photoKey: u.photoKey ?? null })} /></span>
           </div>
@@ -65,4 +61,14 @@ export default async function StaffLayout({ children }: { children: React.ReactN
       <StaffTour firstTime={!u.tourSeenAt} admin={admin} name={u.name} />
     </div>
   );
+}
+
+/** The bell loads on its own, so the page around it never waits for notifications. */
+async function Notifications({ userId }: { userId: string }) {
+  const [notes, unread, importantUnread] = await Promise.all([
+    db.notification.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, take: 40, select: { id: true, title: true, href: true, createdAt: true, readAt: true, priority: true } }),
+    db.notification.count({ where: { userId, readAt: null } }),
+    db.notification.count({ where: { userId, readAt: null, priority: "IMPORTANT" } }),
+  ]);
+  return <Bell unread={unread} importantUnread={importantUnread} items={notes.map((n) => ({ id: n.id, title: n.title, href: n.href, createdAt: n.createdAt.toISOString(), read: !!n.readAt, important: n.priority === "IMPORTANT" }))} />;
 }

@@ -130,7 +130,7 @@ export default async function BookingPage({ params }: { params: Promise<{ id: st
         {next.action}
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_306px]">
+      <div className="grid gap-6 lg:grid-cols-[1fr_306px] 2xl:grid-cols-[1fr_380px]">
         <div className="space-y-6">
           <section className="card px-[18px] py-6">
             <div className="mb-4 flex items-center justify-between">

@@ -38,7 +38,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         ))}
       </div>
 
-      <div className="mb-6 grid gap-6 xl:grid-cols-[1fr_320px]">
+      <div className="mb-6 grid gap-6 xl:grid-cols-[1fr_320px] 2xl:grid-cols-[1fr_400px]">
         <section className="card rounded-2xl p-6">
           <div className="mb-6 flex items-baseline justify-between">
             <h2 className="text-ink text-heading font-semibold">Bookings per month</h2>

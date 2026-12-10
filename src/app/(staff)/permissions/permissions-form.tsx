@@ -72,7 +72,7 @@ export function PermissionsForm({ id, name, access, roles }: { id: string; name:
           ...roles.map((r) => ({ value: `role:${r.id}`, label: r.name, hint: r.users ? `· ${r.users}` : undefined })),
           { value: "CUSTOM", label: "Custom" },
         ]} />
-        <p className="max-w-[520px] text-body text-ink-3">{help}</p>
+        <p className="max-w-[720px] text-body text-ink-3">{help}</p>
       </div>
       <div className="space-y-3">
         <p className="text-body font-semibold text-ink">Can see</p>
@@ -85,7 +85,7 @@ export function PermissionsForm({ id, name, access, roles }: { id: string; name:
           <span className={`inline-block transition ${open ? "rotate-90" : ""}`}>›</span> {open ? "Hide" : "Show"} individual permissions
         </button>
         {open && (
-          <div className="mt-4 grid gap-x-8 gap-y-5 rounded-lg border border-line p-4 sm:grid-cols-2">
+          <div className="mt-4 grid gap-x-8 gap-y-5 rounded-lg border border-line p-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
             {PERMISSION_GROUPS.map((g) => (
               <div key={g.key}>
                 <p className="mb-2 text-small font-semibold text-ink">{g.label}</p>

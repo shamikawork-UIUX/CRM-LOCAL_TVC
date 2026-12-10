@@ -15,7 +15,7 @@ const TABS = { all: "All", unassigned: "Unassigned", assigned: "Assigned", follo
 const PERIODS = { today: ["Today", 1], "7d": ["7 days", 7], "30d": ["30 days", 30] } as const;
 const PAGE = 20;
 
-export default async function BookingsPage({ searchParams }: { searchParams: Promise<{ tab?: string; q?: string; period?: string; page?: string }> }) {
+export default async function BookingsPage({ searchParams }: { searchParams: Promise<{ tab?: string; q?: string; period?: string; page?: string; new?: string }> }) {
   const u = await requirePermission("bookings.view");
   const sp = await searchParams;
   const tab = (sp.tab && sp.tab in TABS ? sp.tab : "all") as keyof typeof TABS;
@@ -67,7 +67,7 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
     <>
       <PageHeader title="Bookings" sub="View, assign, reassign and cancel consultation bookings.">
         {can(u, "bookings.edit") && (
-          <Dialog trigger={<><Icon name="plus" />New booking</>} triggerClass="btn-primary" title="New booking" sub="Phone, walk-in and WhatsApp bookings. Website bookings arrive here by themselves.">
+          <Dialog autoOpen={sp.new === "1"} trigger={<><Icon name="plus" />New booking</>} triggerClass="btn-primary" title="New booking" sub="Phone, walk-in and WhatsApp bookings. Website bookings arrive here by themselves.">
             <BookingForm action={createBooking} countries={countries} submit="Add booking" />
           </Dialog>
         )}
