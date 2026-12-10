@@ -1,0 +1,486 @@
+// Visa management system — data model
+// Every business table carries organizationId so the app can become multi-tenant later.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------- Enums ----------
+
+enum Role {
+  ADMIN
+  SALES
+}
+
+enum BookingSource {
+  WEB_FORM
+  PHONE
+  WALK_IN
+  WHATSAPP
+  EMAIL
+}
+
+enum BookingStatus {
+  NEW
+  ASSIGNED
+  CONSULTED
+  CONVERTED
+  FOLLOW_UP // consulted, not going ahead yet; contact again on followUpAt
+  LOST
+}
+
+enum ProcessType {
+  NONE // no visa needed
+  VISA_ON_ARRIVAL
+  E_VISA_CUSTOMER // customer applies online themselves
+  E_VISA_AGENCY // agency applies online
+  EMBASSY_SUBMISSION // full document set to embassy / VFS
+}
+
+enum DocHandledBy {
+  AGENCY_COLLECTS // customer uploads to us
+  CUSTOMER_SUBMITS_DIRECTLY // customer hands over to immigration/embassy — info only
+  UPLOAD_AND_ORIGINAL // customer uploads a copy to us AND brings the original to the appointment
+}
+
+enum Stage {
+  DOCS_PENDING
+  DOCS_REVIEW
+  READY_TO_SUBMIT
+  SUBMITTED
+  PROCESSING
+  DECISION
+  HANDED_OVER
+  CLOSED // withdrawn / closed without a visa
+}
+
+enum ConsultationType {
+  VIDEO
+  OFFICE
+  HOME
+}
+
+enum ConsultationStatus {
+  SCHEDULED
+  ATTENDED
+  NO_SHOW
+  CANCELLED
+}
+
+enum UnavailableType {
+  LEAVE
+  PERSONAL
+  OTHER
+}
+
+enum SubmissionMethod {
+  ONLINE
+  EMBASSY
+  CUSTOMER_SELF
+}
+
+enum Outcome {
+  APPROVED
+  REJECTED
+}
+
+enum DocStatus {
+  NOT_REQUESTED
+  REQUESTED
+  UPLOADED
+  APPROVED
+  REJECTED
+  NOT_NEEDED
+  CUSTOMER_HANDLES
+}
+
+enum Uploader {
+  STAFF
+  CUSTOMER
+}
+
+// ---------- Core ----------
+
+model Organization {
+  id         String   @id @default(cuid())
+  name       String
+  settings   Json     @default("{}") // reminder intervals etc.
+  bookingSeq Int      @default(1000) // last BK- number issued
+  appSeq     Int      @default(3000) // last APP- number issued
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  users         User[]
+  bookings      Booking[]
+  customers     Customer[]
+  countries     Country[]
+  applications  Application[]
+  activities    Activity[]
+  library       LibraryDocument[]
+  unavailable   UnavailablePeriod[]
+  notifications Notification[]
+  roles         StaffRole[]
+}
+
+/// A named set of permissions the Super Admin saves and reuses (e.g. "Document manager").
+/// Staff who use it keep a copy of its permissions in User.access, rewritten whenever the role changes.
+model StaffRole {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  description    String?
+  perms          String[]
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@unique([organizationId, name])
+}
+
+model User {
+  id                 String       @id @default(cuid())
+  organizationId     String
+  organization       Organization @relation(fields: [organizationId], references: [id])
+  name               String
+  email              String       @unique
+  /// Shown to customers for WhatsApp / call buttons (international format, e.g. +94 77 123 4567).
+  phone              String?
+  /// Storage key of the profile photo (small JPEG made in the browser), if any.
+  photoKey           String?
+  passwordHash       String
+  /// Set when an admin gives them a password; they choose their own at next sign-in.
+  mustChangePassword Boolean      @default(false)
+  /// When they finished or skipped the guided tour; null shows it on first sign-in.
+  tourSeenAt         DateTime?
+  role               Role         @default(SALES)
+  active             Boolean      @default(true)
+  /// ISO weekdays worked (1 = Mon … 7 = Sun) and daily hours, "HH:mm".
+  workDays           Int[]        @default([1, 2, 3, 4, 5])
+  workStart          String       @default("09:00")
+  workEnd            String       @default("17:00")
+  /// Permission preset, data scope and per-feature switches (see lib/access.ts).
+  access             Json         @default("{}")
+  lastActiveAt       DateTime?
+  inviteTokenHash    String?      @unique
+  inviteExpiresAt    DateTime?
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+
+  bookings      Booking[]
+  applications  Application[]
+  unavailable   UnavailablePeriod[]
+  notifications Notification[]
+}
+
+model Booking {
+  id                   String             @id @default(cuid())
+  ref                  Int
+  organizationId       String
+  organization         Organization       @relation(fields: [organizationId], references: [id])
+  source               BookingSource      @default(WEB_FORM)
+  name                 String
+  phone                String
+  email                String?
+  destinationCountryId String?
+  destinationCountry   Country?           @relation(fields: [destinationCountryId], references: [id])
+  travelDate           DateTime?
+  consultationAt       DateTime?
+  consultationType     ConsultationType   @default(OFFICE)
+  durationMin          Int                @default(60)
+  purpose              String?
+  consultationStatus   ConsultationStatus @default(SCHEDULED)
+  meetingLink          String?
+  meetingSentAt        DateTime?
+  paymentAmount        Int?
+  paymentCurrency      String             @default("LKR")
+  paymentMethod        String?
+  paymentRef           String?
+  paidAt               DateTime?
+  notes                String?
+  status               BookingStatus      @default(NEW)
+  lostReason           String?
+  /// Not going ahead (yet): when to contact again, what was said, and whether marketing is allowed.
+  followUpAt           DateTime?
+  followUpNote         String?
+  followUpNotifiedAt   DateTime?
+  marketingConsent     Boolean            @default(false)
+  assignedToId         String?
+  assignedTo           User?              @relation(fields: [assignedToId], references: [id])
+  assignedAt           DateTime?
+  customerId           String?
+  customer             Customer?          @relation(fields: [customerId], references: [id])
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+
+  applications Application[]
+
+  @@unique([organizationId, ref])
+  @@index([organizationId, status])
+  @@index([consultationAt])
+  @@index([assignedToId])
+  @@index([organizationId, followUpAt])
+}
+
+model Customer {
+  id                 String       @id @default(cuid())
+  organizationId     String
+  organization       Organization @relation(fields: [organizationId], references: [id])
+  fullName           String
+  email              String?
+  phone              String
+  passportNo         String?
+  passportExpiry     DateTime?
+  nationality        String?
+  dob                DateTime?
+  address            String?
+  /// Portal sign-in: username + password, set by staff when the profile is created.
+  username           String?      @unique
+  passwordHash       String?
+  mustChangePassword Boolean      @default(false)
+  /// When they finished or skipped the guided tour; null shows it on first sign-in.
+  tourSeenAt         DateTime?
+  photoKey           String?
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+
+  bookings     Booking[]
+  applications Application[]
+  loginTokens  CustomerLoginToken[]
+
+  @@unique([organizationId, email])
+  @@index([organizationId, phone])
+  @@index([passportNo])
+}
+
+/// One-time magic-link tokens for the customer portal (hashed).
+model CustomerLoginToken {
+  id         String    @id @default(cuid())
+  customerId String
+  customer   Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  tokenHash  String    @unique
+  expiresAt  DateTime
+  usedAt     DateTime?
+  createdAt  DateTime  @default(now())
+}
+
+// ---------- Country setup (templates) ----------
+
+model Country {
+  id                    String       @id @default(cuid())
+  organizationId        String
+  organization          Organization @relation(fields: [organizationId], references: [id])
+  name                  String
+  code                  String // ISO-2
+  processType           ProcessType  @default(EMBASSY_SUBMISSION)
+  typicalProcessingDays Int          @default(15)
+  notes                 String?
+  createdAt             DateTime     @default(now())
+  updatedAt             DateTime     @updatedAt
+
+  visaTypes VisaType[]
+  bookings  Booking[]
+
+  @@unique([organizationId, code])
+}
+
+model VisaType {
+  id             String   @id @default(cuid())
+  countryId      String
+  country        Country  @relation(fields: [countryId], references: [id], onDelete: Cascade)
+  name           String
+  processingDays Int?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  templates    DocumentTemplate[]
+  applications Application[]
+}
+
+model DocumentTemplate {
+  id                String           @id @default(cuid())
+  visaTypeId        String
+  visaType          VisaType         @relation(fields: [visaTypeId], references: [id], onDelete: Cascade)
+  name              String
+  instructions      String?
+  required          Boolean          @default(true)
+  handledBy         DocHandledBy     @default(AGENCY_COLLECTS)
+  /// Key that lets a doc be reused across applications (e.g. "passport", "photo").
+  reuseKey          String?
+  sortOrder         Int              @default(0)
+  libraryDocumentId String?
+  libraryDocument   LibraryDocument? @relation(fields: [libraryDocumentId], references: [id], onDelete: SetNull)
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+
+  documents ApplicationDocument[]
+}
+
+/// A document defined once and reused in any visa template (Settings → Document library).
+model LibraryDocument {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  name           String
+  instructions   String?
+  fileTypes      String       @default("PDF, JPG, PNG")
+  /// Document type for grouping and filtering (see lib/doc-catalog.ts).
+  category       String       @default("OTHER")
+  handledBy      DocHandledBy @default(AGENCY_COLLECTS)
+  reuseKey       String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  templates DocumentTemplate[]
+}
+
+/// Blocks a staff member on the calendar (leave, personal time …).
+model UnavailablePeriod {
+  id             String          @id @default(cuid())
+  organizationId String
+  organization   Organization    @relation(fields: [organizationId], references: [id])
+  userId         String
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type           UnavailableType @default(LEAVE)
+  startsAt       DateTime
+  endsAt         DateTime
+  allDay         Boolean         @default(true)
+  reason         String?
+  createdAt      DateTime        @default(now())
+
+  @@index([userId, startsAt])
+}
+
+model Notification {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  userId         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title          String
+  href           String?
+  /// IMPORTANT (needs attention) or INFO (good to know).
+  priority       String       @default("INFO")
+  readAt         DateTime?
+  createdAt      DateTime     @default(now())
+
+  @@index([userId, readAt])
+}
+
+// ---------- Applications ----------
+
+model Application {
+  id               String           @id @default(cuid())
+  ref              Int
+  organizationId   String
+  organization     Organization     @relation(fields: [organizationId], references: [id])
+  customerId       String
+  customer         Customer         @relation(fields: [customerId], references: [id])
+  visaTypeId       String
+  visaType         VisaType         @relation(fields: [visaTypeId], references: [id])
+  assignedToId     String?
+  assignedTo       User?            @relation(fields: [assignedToId], references: [id])
+  stage            Stage            @default(DOCS_PENDING)
+  stageChangedAt   DateTime         @default(now())
+  submissionMethod SubmissionMethod @default(EMBASSY)
+  travelDate       DateTime?
+  appointmentDate  DateTime?
+  submittedAt      DateTime?
+  decisionAt       DateTime?
+  outcome          Outcome?
+  referenceNo      String?
+  bookingId        String?
+  booking          Booking?         @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  purpose          String?
+  onHold           Boolean          @default(false)
+  customerMessage  String?
+  internalNote     String?
+  handedOverAt     DateTime?
+  dueDate          DateTime?
+  isDelayed        Boolean          @default(false)
+  delayReason      String?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  documents ApplicationDocument[]
+  reminders Reminder[]
+
+  @@unique([organizationId, ref])
+  @@index([organizationId, stage])
+  @@index([assignedToId])
+  @@index([isDelayed])
+}
+
+model ApplicationDocument {
+  id            String            @id @default(cuid())
+  applicationId String
+  application   Application       @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  templateId    String?
+  template      DocumentTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  name          String
+  instructions  String?
+  required      Boolean           @default(true)
+  reuseKey      String?
+  handledBy     DocHandledBy      @default(AGENCY_COLLECTS)
+  status        DocStatus         @default(NOT_REQUESTED)
+  requestedAt   DateTime?
+  dueAt         DateTime?
+  rejectionNote String?
+  reviewedAt    DateTime?
+  sortOrder     Int               @default(0)
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  files     DocumentFile[]
+  reminders Reminder[]
+
+  @@index([applicationId])
+  @@index([status, dueAt])
+}
+
+model DocumentFile {
+  id                    String              @id @default(cuid())
+  applicationDocumentId String
+  document              ApplicationDocument @relation(fields: [applicationDocumentId], references: [id], onDelete: Cascade)
+  storageKey            String
+  fileName              String
+  mime                  String
+  size                  Int
+  uploadedBy            Uploader
+  /// For staff uploads: where the file came from (e.g. hard copy scanned in the office).
+  source                String?
+  version               Int                 @default(1)
+  createdAt             DateTime            @default(now())
+
+  @@index([applicationDocumentId])
+}
+
+model Reminder {
+  id                    String               @id @default(cuid())
+  applicationId         String
+  application           Application          @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  applicationDocumentId String?
+  document              ApplicationDocument? @relation(fields: [applicationDocumentId], references: [id], onDelete: Cascade)
+  channel               String               @default("EMAIL")
+  sentAt                DateTime             @default(now())
+}
+
+model Activity {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  entityType     String // BOOKING | APPLICATION | DOCUMENT | CUSTOMER
+  entityId       String
+  actorType      String // STAFF | CUSTOMER | SYSTEM
+  actorId        String?
+  actorName      String?
+  action         String
+  payload        Json?
+  createdAt      DateTime     @default(now())
+
+  @@index([entityType, entityId])
+}

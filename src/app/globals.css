@@ -1,26 +1,95 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* Theme from the TVC Visa Management Figma file. */
+@theme {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  /* Colours pass WCAG AA on white: brand 4.9:1, ink 17.8:1, ink-2 7.7:1, ink-3 5.0:1, success 5.7:1, danger 4.8:1. */
+  --color-brand: #0b6fd6;        /* primary buttons, links, accents */
+  --color-brand-dark: #0a5fb8;   /* hover */
+  --color-brand-ink: #0a5fb8;    /* active nav text */
+  --color-brand-soft: #edf6ff;   /* active nav background */
+  --color-ink: #101828;          /* text: primary */
+  --color-ink-2: #475467;        /* text: secondary (labels, supporting copy) */
+  --color-ink-3: #667085;        /* text: tertiary (hints, timestamps, placeholders) */
+  --color-line: #eaecf0;         /* dividers inside cards and dialogs */
+  --color-line-strong: #868e9c;  /* form control borders, 3.3:1 */
+  --color-danger: #d92d20;
+  --color-alert: #be0024;        /* counts that need action */
+  --color-success: #067647;      /* approve */
+
+  --color-slate-900: #101828;
+
+  --shadow-card: 0 2px 4px 0 rgb(0 0 0 / 0.04);
+
+  /* Type scale: mirrors the Type/* text styles in Figma. Use only these sizes. */
+  --text-*: initial;
+  --text-display: 24px;   --text-display--line-height: 32px;  --text-display--letter-spacing: -0.5px;  --text-display--font-weight: 600;
+  --text-number: 28px;    --text-number--line-height: 36px;   --text-number--letter-spacing: -0.5px;   --text-number--font-weight: 600;
+  --text-title: 20px;     --text-title--line-height: 28px;    --text-title--letter-spacing: -0.2px;    --text-title--font-weight: 600;
+  --text-heading: 16px;   --text-heading--line-height: 24px;  --text-heading--font-weight: 600;
+  --text-body-lg: 16px;   --text-body-lg--line-height: 24px;
+  --text-body: 14px;      --text-body--line-height: 20px;
+  --text-small: 12px;     --text-small--line-height: 16px;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+/* Table headers and small group labels */
+@utility text-overline { @apply text-small font-semibold tracking-wide uppercase; }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
+body { @apply bg-slate-50 text-body text-ink antialiased; }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* One visible focus ring for every interactive element (WCAG 2.4.7). */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }
+
+@utility input { @apply h-10 w-full min-w-0 rounded-lg border border-line-strong bg-white px-3 text-body text-ink outline-none placeholder:text-ink-3 focus:border-brand focus:ring-2 focus:ring-brand/20 disabled:bg-slate-50 disabled:text-ink-3; }
+/* Dropdowns: our own chevron, 12px from the right edge to match the 12px text inset on the left. */
+select.input {
+  appearance: none;
+  padding-right: 2.5rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none'%3E%3Cpath d='M6 8l4 4 4-4' stroke='%23667085' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 16px 16px;
+  cursor: pointer;
+  text-overflow: ellipsis;
 }
+select.input:disabled { cursor: default; opacity: 0.7; }
+select.input[multiple] { padding-right: 0.75rem; background-image: none; height: auto; }
+
+@utility textarea { @apply w-full rounded-lg border border-line-strong bg-white px-3 py-2.5 text-body text-ink outline-none placeholder:text-ink-3 focus:border-brand focus:ring-2 focus:ring-brand/20; }
+@utility label { @apply mb-1.5 block text-small font-medium text-ink-2; }
+@utility label-sm { @apply mb-2 block text-small font-semibold text-ink-2; }
+@utility btn { @apply inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-lg px-4 text-body font-medium whitespace-nowrap transition disabled:cursor-default disabled:opacity-50; }
+@utility btn-primary { @apply btn bg-brand text-white hover:bg-brand-dark; }
+@utility btn-lg { @apply h-10 px-5; }
+@utility btn-secondary { @apply btn border border-slate-300 bg-white text-ink hover:bg-slate-50; }
+@utility btn-muted { @apply btn border border-[#98a2b3] bg-[#f2f4f7] text-ink hover:bg-slate-200; }
+@utility btn-outline { @apply btn border border-brand bg-white text-brand hover:bg-brand-soft; }
+@utility btn-success { @apply btn bg-success text-white hover:bg-[#055c38]; }
+@utility btn-ghost { @apply btn text-ink-2 hover:bg-slate-100; }
+@utility btn-danger { @apply btn border border-[#fecdca] bg-white text-[#b42318] hover:bg-[#fef3f2]; }
+@utility btn-danger-solid { @apply btn bg-[#b42318] text-white hover:bg-[#912018]; }
+@utility btn-sm { @apply h-8 px-3 text-body; }
+@utility btn-dialog { @apply inline-flex h-10 min-w-[86px] cursor-pointer items-center justify-center rounded-lg border border-[#d0d5dd] bg-white px-3 text-body font-medium text-ink hover:bg-slate-50; }
+@utility btn-dialog-primary { @apply inline-flex h-10 min-w-[92px] cursor-pointer items-center justify-center rounded-lg bg-brand px-4 text-body font-medium text-white hover:bg-brand-dark disabled:cursor-default disabled:opacity-50; }
+@utility btn-dialog-danger { @apply inline-flex h-10 min-w-[92px] cursor-pointer items-center justify-center rounded-lg bg-danger px-4 text-body font-medium text-white hover:bg-[#b42318]; }
+@utility card { @apply rounded-[10px] border border-slate-200 bg-white shadow-card; }
+/* Customer portal: flat card, no shadow */
+@utility pcard { @apply rounded-[14px] border border-line bg-white; }
+@utility th { @apply bg-[#f2f4f7] px-5 py-3.5 text-left text-overline whitespace-nowrap text-ink-3; }
+@utility td { @apply px-5 py-3.5 align-middle text-body; }
+@utility link { @apply font-medium text-brand hover:underline; }
+
+@keyframes toast-in { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
+
+/* Passport scan */
+@keyframes scan-sweep { from { transform: translateY(0); } to { transform: translateY(100%); } }
+@keyframes rise-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes pop { 0% { transform: scale(0.4); } 70% { transform: scale(1.15); } 100% { transform: scale(1); } }
+@keyframes draw { from { stroke-dashoffset: 24; } to { stroke-dashoffset: 0; } }
+@keyframes shake { 0%, 100% { transform: none; } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+@keyframes field-fill { 0% { background-color: var(--color-brand-soft); box-shadow: 0 0 0 3px rgb(11 111 214 / 0.25); } 100% { background-color: #fff; box-shadow: 0 0 0 0 rgb(11 111 214 / 0); } }
+
+/* Customer portal: striped progress fill */
+.stripes { background-image: repeating-linear-gradient(135deg, rgb(255 255 255 / 0.3) 0 5px, transparent 5px 10px); }
