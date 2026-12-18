@@ -30,9 +30,9 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
-# env files (secrets). The template .env.example is committed.
+# env files (secrets). The templates .env.local.example and .env.neon.example are committed.
 .env*
-!.env.example
+!.env*.example
 
 # vercel
 .vercel

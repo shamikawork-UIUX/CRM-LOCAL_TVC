@@ -13,6 +13,7 @@
     "db:migrate": "prisma migrate deploy",
     "db:seed": "prisma db seed",
     "db:demo": "tsx prisma/demo.ts",
+    "db:test:setup": "node scripts/setup-test-db.mjs",
     "admin:create": "tsx scripts/create-admin.ts",
     "ocr:assets": "node scripts/copy-ocr-assets.mjs",
     "postinstall": "prisma generate && node scripts/copy-ocr-assets.mjs"

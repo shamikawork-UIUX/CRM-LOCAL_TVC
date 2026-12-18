@@ -67,38 +67,72 @@ Across the whole app:
 
 ## Getting started
 
-Requirements: **Node.js 20+** and npm.
+Works on **macOS** and **Windows**. Requirements: **Node.js 20+** (with npm) and **Git**.
+
+### 1. Choose a database
+
+| Option | What you need | Template |
+|---|---|---|
+| **Local PostgreSQL** (works offline) | PostgreSQL 15+ installed and running on this computer | `.env.local.example` |
+| **Neon** (cloud PostgreSQL) | A free Neon project at neon.tech | `.env.neon.example` |
+
+Installing PostgreSQL locally:
+- **Windows:** download the installer from postgresql.org/download/windows and run it. Keep port **5432**,
+  remember the password you set for the `postgres` user. It starts automatically with Windows.
+- **macOS:** `brew install postgresql@18 && brew services start postgresql@18`, or install Postgres.app.
+
+You don't need to create the database yourself: step 4 creates it.
+
+### 2. Install
 
 ```bash
-# 1. Install (this also downloads the passport-scanning engine into public/ocr)
-npm install
-
-# 2. Settings
-cp .env.example .env
-#    then fill in DATABASE_URL, DIRECT_URL and AUTH_SECRET at least (see the comments in the file)
-
-# 3. A local database, if you don't have Postgres: no Docker needed
-npx prisma dev --name visa-crm --detach   # prints a postgres:// URL → put it in .env as DATABASE_URL and DIRECT_URL
-
-# 4. Create the tables
-npm run db:migrate
-
-# 5. Starting data: countries, visa types and document checklists
-npm run db:seed
-
-# 6. Your Super Admin login
-npm run admin:create -- --email you@company.com --name "Your Name"
-
-# 7. Run
-npm run dev            # http://localhost:3000 → staff sign in at /login
+git clone https://github.com/shamikawork-UIUX/CRM-LOCAL_TVC.git
+cd CRM-LOCAL_TVC
+npm install          # also downloads the passport-scanning engine into public/ocr
 ```
+
+### 3. Settings: create `.env` from the template you chose
+
+```bash
+# macOS                                  # Windows (Command Prompt or PowerShell)
+cp .env.local.example .env               copy .env.local.example .env
+# or, for Neon:
+cp .env.neon.example .env                copy .env.neon.example .env
+```
+
+Open `.env` and fill in at least:
+- `DATABASE_URL`: see the comments in the file (Windows: `postgres` + your password; macOS: your username; Neon: the direct connection string).
+- `AUTH_SECRET` and `CRON_SECRET`: random strings. Generate one with
+  `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`
+
+### 4. Create the tables, starting data and your login
+
+```bash
+npm run db:migrate   # creates the database if it doesn't exist, then the tables
+npm run db:seed      # countries, visa types and document checklists
+npm run admin:create -- --email you@company.com --name "Your Name"   # prints your password once
+```
+
+### 5. Run
+
+```bash
+npm run dev          # http://localhost:3000 → staff sign in at /login
+```
+
+If port 3000 is busy, Next.js picks the next free one (3001, 3002…); the terminal shows which.
 
 During development:
 - Emails are printed to the terminal instead of being sent; look for `[email]` lines.
 - Uploads are saved to `./uploads`.
 - To reach the app from a phone on the same Wi-Fi, use your computer's network address, e.g. `http://192.168.1.7:3000`.
 
-Sample data for testing on a **local** database: `npm run db:demo`. It adds demo staff (password `changeme123`), bookings and applications, and refuses to run against a non-local database.
+Sample data for testing on a **local** database: `npm run db:demo`. It adds demo staff (password `changeme123`), bookings and applications, and refuses to run against a non-local database such as Neon.
+
+### Troubleshooting
+
+- **`P1000: Authentication failed`**: wrong user or password in `DATABASE_URL`. Special characters in the password must be URL-encoded (`@` → `%40`, `#` → `%23`).
+- **`P1001: Can't reach database server`**: PostgreSQL isn't running. Windows: Services → start `postgresql-x64-…`. macOS: `brew services start postgresql@18`. Neon: check the host and `?sslmode=require`.
+- **`Environment variable not found: DATABASE_URL`**: the file must be named exactly `.env` (Windows Explorer may hide the extension and save it as `.env.txt`).
 
 ## Commands
 
@@ -113,6 +147,7 @@ Sample data for testing on a **local** database: `npm run db:demo`. It adds demo
 | `npm run db:migrate` | Apply database migrations |
 | `npm run db:seed` | One-time setup: countries, visa types, checklists, document library. No logins, no sample data |
 | `npm run db:demo` | Sample data, local testing only |
+| `npm run db:test:setup` | Prepare the local test database named in `TEST_DATABASE_URL` (once) |
 | `npm run admin:create -- --email … --name …` | Create or reset a Super Admin |
 
 Database changes: edit `prisma/schema.prisma`, add a migration in `prisma/migrations/`, then run `npm run db:migrate` and `npx prisma generate`.
@@ -165,17 +200,17 @@ public/icons/            Interface icons
 - **Access:** every page and action checks the person's role and permissions. Consultants only see their own records unless given wider access.
 - **Validation:** every field is checked in the browser and again on the server (`src/lib/validate.ts`, `src/lib/read.ts`).
 - **Files:** uploads are type- and size-checked, stored privately, and served only to people allowed to see them. Every view is logged.
-- **Secrets** live in `.env`, which is never committed. Use `.env.example` as the template.
+- **Secrets** live in `.env`, which is never committed. Use `.env.local.example` or `.env.neon.example` as the template.
 
 ## Going live
 
-Recommended setup: **Vercel** (app) + **Neon** Postgres, Singapore region (database) + **Cloudflare R2** (documents).
+The app runs on any PostgreSQL server: one on your own computer or office server, or Neon (see `.env.neon.example`).
 
-1. Set every value from `.env.example` in your host's environment, using a fresh `AUTH_SECRET` and `CRON_SECRET`.
-   On Neon, `DATABASE_URL` is the **pooled** connection string and `DIRECT_URL` the **direct** one.
+1. Set every value from `.env.neon.example` in your host's environment, using a fresh `AUTH_SECRET` and `CRON_SECRET`.
+   `DATABASE_URL` points at your PostgreSQL server. Off Vercel, keep `AUTH_TRUST_HOST=true` and run `npm run build && npm start`.
 2. Use **https**. Copy buttons and secure cookies need it.
 3. Set up email (`RESEND_API_KEY`, `EMAIL_FROM`) and storage (`S3_*`). Without storage, uploads are written to the server's disk.
-4. From your computer, with the Neon strings in `.env`, run `npm run db:migrate`, `npm run db:seed` and `npm run admin:create -- --email … --name …`.
+4. With `DATABASE_URL` pointing at that server, run `npm run db:migrate`, `npm run db:seed` and `npm run admin:create -- --email … --name …`.
    `npm run build` also runs `prisma generate`, so Vercel always builds with an up-to-date database client.
    On Vercel, document storage (`S3_*`) is **required**. Without it, uploads stop with a clear message rather than disappearing.
 5. Schedule `GET /api/cron/daily` once a day with `Authorization: Bearer $CRON_SECRET`. `vercel.json` does this on Vercel.

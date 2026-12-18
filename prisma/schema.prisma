@@ -6,11 +6,9 @@ generator client {
 }
 
 datasource db {
-  provider  = "postgresql"
-  /// The app's connection. On Neon use the pooled address (host contains "-pooler").
-  url       = env("DATABASE_URL")
-  /// Used only by migrations. On Neon the direct (non-pooled) address; locally the same as DATABASE_URL.
-  directUrl = env("DIRECT_URL")
+  provider = "postgresql"
+  /// Local PostgreSQL, e.g. postgresql://USER@localhost:5432/visa_crm
+  url      = env("DATABASE_URL")
 }
 
 // ---------- Enums ----------
