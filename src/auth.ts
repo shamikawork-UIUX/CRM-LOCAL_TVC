@@ -18,6 +18,9 @@ declare module "next-auth" {
 }
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
+  // SHOWCASE BUILD: runs without a .env file. Only sample data, so a fixed fallback secret is fine.
+  secret: process.env.AUTH_SECRET ?? "tvc-showcase-only-not-for-real-data",
+  trustHost: true,
   session: { strategy: "jwt", maxAge: 30 * 864e2 },
   pages: { signIn: "/login" },
   providers: [

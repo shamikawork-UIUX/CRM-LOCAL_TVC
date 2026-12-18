@@ -1,6 +1,5 @@
 import { S3Client, PutObjectCommand, GetObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
-import { mkdir, writeFile, readFile } from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { contentDisposition } from "./file-names";
@@ -20,7 +19,27 @@ const s3 = bucket
     })
   : null;
 
-const LOCAL_DIR = path.join(process.cwd(), "uploads");
+// SHOWCASE BUILD: without S3, files are kept in memory (lost when the app stops, like the data).
+const g = globalThis as unknown as { showcaseFiles?: Map<string, Buffer> };
+const memory = (g.showcaseFiles ??= new Map<string, Buffer>());
+
+/** A one-page PDF shown for the sample data's documents, which have no real file behind them. */
+function samplePdf() {
+  const content = "BT /F1 20 Tf 72 760 Td (Sample document - showcase data) Tj ET";
+  const objs = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+    `<< /Length ${content.length} >>\nstream\n${content}\nendstream`,
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+  ];
+  let out = "%PDF-1.4\n";
+  const offsets = objs.map((o, i) => { const at = out.length; out += `${i + 1} 0 obj\n${o}\nendobj\n`; return at; });
+  const xref = out.length;
+  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${offsets.map((o) => `${String(o).padStart(10, "0")} 00000 n \n`).join("")}`;
+  out += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(out, "latin1");
+}
 
 export function validateFile(mime: string, size: number): string | null {
   if (!ALLOWED_MIME.includes(mime)) return "Only PDF, JPG, PNG or HEIC files are allowed.";
@@ -33,17 +52,13 @@ export function newKey(applicationId: string, fileName: string) {
   return `applications/${applicationId}/${randomUUID()}${ext}`;
 }
 
-/** Stores a file. Uses S3/R2 when configured, else ./uploads (dev). */
+/** Stores a file. Uses S3/R2 when configured, else memory (showcase). */
 export async function putObject(key: string, body: Buffer, mime: string) {
   if (s3) {
     await s3.send(new PutObjectCommand({ Bucket: bucket, Key: key, Body: body, ContentType: mime }));
     return;
   }
-  // Hosts like Vercel have no lasting disk: files saved there would disappear.
-  if (process.env.VERCEL) throw new Error("File storage isn't set up yet. Add the S3_* settings (Cloudflare R2 or S3) in the hosting environment.");
-  const full = path.join(LOCAL_DIR, key);
-  await mkdir(path.dirname(full), { recursive: true });
-  await writeFile(full, body);
+  memory.set(key, body);
 }
 
 /** Returns a short-lived URL for S3, or null for local storage (served via the download route). */
@@ -57,7 +72,8 @@ export async function signedDownloadUrl(key: string, fileName: string) {
 }
 
 export async function readLocal(key: string) {
-  const full = path.join(LOCAL_DIR, key);
-  if (!full.startsWith(LOCAL_DIR + path.sep)) throw new Error("bad key");
-  return readFile(full);
+  const file = memory.get(key);
+  if (file) return file;
+  if (key.startsWith("demo/")) return samplePdf();
+  throw new Error("File not found");
 }

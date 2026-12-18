@@ -1,9 +1,9 @@
 // Setup: the organization, starter countries, visa types, document checklists and the document library.
-// Creates no logins and no sample data, so it is safe on the live database. Runs only once.
+// SHOWCASE BUILD: called by src/lib/showcase.ts when the app starts, on the in-memory database.
 // Document lists are starting points only — review them in Settings → Countries against current embassy rules.
-import { PrismaClient, type DocHandledBy, type ProcessType } from "@prisma/client";
+import type { PrismaClient, DocHandledBy, ProcessType } from "@prisma/client";
 
-const db = new PrismaClient();
+let db: PrismaClient;
 
 type Doc = { name: string; instructions?: string; required?: boolean; handledBy?: DocHandledBy; reuseKey?: string };
 type CountrySeed = {
@@ -65,7 +65,8 @@ const countries: CountrySeed[] = [
   },
 ];
 
-async function main() {
+export async function seed(client: PrismaClient) {
+  db = client;
   if (await db.organization.findFirst()) {
     console.log("Already set up: nothing changed. (Sample data for testing: npm run db:demo)");
     return;
@@ -99,7 +100,5 @@ async function main() {
     await db.documentTemplate.update({ where: { id: t.id }, data: { libraryDocumentId: lib.id } });
   }
   console.log(`Set up: ${countries.length} countries and their checklists, ${await db.libraryDocument.count()} library documents.`);
-  console.log("No logins are created. Next: npm run admin:create -- --email you@company.com --name \"Your Name\"");
 }
 
-main().finally(() => db.$disconnect());

@@ -1,13 +1,12 @@
-// SAMPLE DATA FOR TESTING ONLY: never run it on the live database.
+// SAMPLE DATA. SHOWCASE BUILD: called by src/lib/showcase.ts when the app starts, after seed().
 // Adds demo consultants (password changeme123), sample bookings, customers and applications
-// so every screen has something to show. Run after `npm run db:seed`:
-//   npm run db:demo
-import { PrismaClient, type ConsultationType } from "@prisma/client";
+// so every screen has something to show.
+import type { PrismaClient, ConsultationType } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { addDays, addHours, setHours, setMinutes, startOfDay, subDays, subHours } from "date-fns";
 import { PRESETS } from "../src/lib/access";
 
-const db = new PrismaClient();
+let db: PrismaClient;
 
 const STAFF = [
   { name: "Sara Abeywickrama", email: "sara@demo.travel", preset: "SALES_PERSON", scope: "OWN", days: [1, 2, 3, 4, 5], start: "09:00", end: "17:00" },
@@ -31,12 +30,8 @@ async function nextRef(orgId: string, kind: "booking" | "application") {
   return kind === "booking" ? o.bookingSeq : o.appSeq;
 }
 
-async function main() {
-  const host = new URL(process.env.DATABASE_URL ?? "postgres://x@localhost").hostname;
-  if (!["localhost", "127.0.0.1"].includes(host) && !process.argv.includes("--force")) {
-    console.error(`Stopped: this database (${host}) isn't local. Sample data must not go into the live database.`);
-    process.exit(1);
-  }
+export async function seedDemo(client: PrismaClient) {
+  db = client;
   const org = await db.organization.findFirstOrThrow();
 
   // 1. Library from every template document (deduplicated by name), linked back to the templates.
@@ -153,4 +148,3 @@ async function main() {
   console.log("Demo data added. Sales logins: sara@ / fathimah@ / ravi@demo.travel — password changeme123. Customer portal: username = email name, password changeme123.");
 }
 
-main().finally(() => db.$disconnect());
