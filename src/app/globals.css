@@ -93,3 +93,6 @@ select.input[multiple] { padding-right: 0.75rem; background-image: none; height:
 
 /* Customer portal: striped progress fill */
 .stripes { background-image: repeating-linear-gradient(135deg, rgb(255 255 255 / 0.3) 0 5px, transparent 5px 10px); }
+
+/* Sign-in illustration */
+@keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
