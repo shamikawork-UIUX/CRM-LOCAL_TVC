@@ -9,10 +9,12 @@ import type { PGlite } from "@electric-sql/pglite";
 import type { PrismaClient } from "@prisma/client";
 import { seed } from "../../prisma/seed";
 import { seedDemo } from "../../prisma/demo";
+import { withFixedIds } from "./fixed-ids";
 
 export const SHOWCASE_PASSWORD = "changeme123";
 
-export async function setupShowcase(pg: PGlite, db: PrismaClient) {
+export async function setupShowcase(pg: PGlite, client: PrismaClient) {
+  const db = withFixedIds(client);
   const dir = path.join(process.cwd(), "prisma", "migrations");
   const migrations = readdirSync(dir).filter((n) => /^\d+_/.test(n)).sort();
   for (const m of migrations) await pg.exec(readFileSync(path.join(dir, m, "migration.sql"), "utf8"));
